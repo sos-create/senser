@@ -34,6 +34,69 @@ try
     Check(!DeviceClassifier.IsRelevant(new HardwareDevice { PnpClass = "Net", Name = "Ethernet Adapter" }),
         "Does not include unrelated network devices in the focused inventory", failures);
 
+    var sileadController = new HardwareDevice
+    {
+        Name = "KMDF HID Minidriver for Touch I2C Device",
+        PnpClass = "HIDClass",
+        Status = "OK",
+        InstanceId = @"ACPI\MSSL1680\4&34076DDA&0",
+        Service = "SileadTouch",
+        DriverProvider = "Sileadinc.com",
+        DriverVersion = "18.48.49.969",
+        InfName = "oem13.inf",
+        ConfigManagerErrorCode = 0,
+        HardwareIds = [@"ACPI\VEN_MSSL&DEV_1680", @"ACPI\MSSL1680"]
+    };
+    var sileadChild = new HardwareDevice
+    {
+        Name = "HID-compliant touch screen",
+        PnpClass = "HIDClass",
+        Status = "OK",
+        InstanceId = @"HID\MSSL1680&COL01\5&1474FE&0&0000",
+        DriverProvider = "Microsoft",
+        DriverVersion = "10.0.19041.3636",
+        InfName = "input.inf",
+        ConfigManagerErrorCode = 0,
+        HardwareIds = [@"HID\MSSL1680&COL01", "HID_DEVICE_UP:000D_U:0004"]
+    };
+    var sileadAssessment = DeviceAdvisor.Assess(sileadChild, [sileadChild, sileadController]);
+    Check(sileadAssessment.IsWorking &&
+          sileadAssessment.CurrentDriverSummary?.Contains("18.48.49.969", StringComparison.Ordinal) == true,
+        "Associates a HID touchscreen collection with its installed Silead ACPI controller", failures);
+
+    var kioxDisplay = new HardwareDevice
+    {
+        InstanceId = @"ACPI\KIOX010A\1",
+        Status = "Error",
+        ConfigManagerErrorCode = 28,
+        HardwareIds = [@"ACPI\VEN_KIOX&DEV_010A", @"ACPI\KIOX010A"]
+    };
+    var kioxAssessment = DeviceAdvisor.Assess(kioxDisplay, [kioxDisplay]);
+    Check(kioxAssessment.DisplayName.Contains("Kionix", StringComparison.Ordinal) &&
+          kioxAssessment.CatalogUrl?.Contains("catalog.update.microsoft.com", StringComparison.Ordinal) == true,
+        "Recognizes missing Kionix accelerometer and recommends Microsoft Update Catalog", failures);
+
+    var kioxKeyboard = kioxDisplay with
+    {
+        InstanceId = @"ACPI\KIOX020A\2",
+        HardwareIds = [@"ACPI\VEN_KIOX&DEV_020A", @"ACPI\KIOX020A"]
+    };
+    var kioxKeyboardAssessment = DeviceAdvisor.Assess(kioxKeyboard, [kioxKeyboard]);
+    Check(kioxKeyboardAssessment.DisplayName.Contains("клавиатурной", StringComparison.OrdinalIgnoreCase),
+        "Distinguishes the Kionix keyboard-side accelerometer", failures);
+
+    var dptf = new HardwareDevice
+    {
+        InstanceId = @"ACPI\INT3400\2&DABA3FF&1",
+        Status = "Error",
+        ConfigManagerErrorCode = 28,
+        HardwareIds = [@"ACPI\VEN_INT&DEV_3400", @"ACPI\INT3400"]
+    };
+    var dptfAssessment = DeviceAdvisor.Assess(dptf, [dptf]);
+    Check(dptfAssessment.DisplayName.Contains("DPTF", StringComparison.Ordinal) &&
+          dptfAssessment.Recommendation.Contains("нельзя ставить изолированно", StringComparison.Ordinal),
+        "Flags missing Intel DPTF manager as a platform-bundle dependency", failures);
+
     Directory.CreateDirectory(Path.Combine(root, "demo"));
     File.WriteAllText(Path.Combine(root, "demo", "touch.inf"),
         "[Version]\r\nCatalogFile=touch.cat\r\n[Models]\r\n%Device%=Install,HID\\VID_1234&PID_5678\r\n");

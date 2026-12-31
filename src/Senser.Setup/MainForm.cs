@@ -118,17 +118,16 @@ internal sealed class MainForm : Form
                 var matches = DriverCatalogMatcher.FindMatches(
                     _catalog, device, _snapshot.WindowsBuild, _snapshot.Architecture, _driversRoot);
                 var match = matches.FirstOrDefault();
+                var assessment = DeviceAdvisor.Assess(device, _snapshot.Devices);
 
-                var recommendation = DeviceClassifier.IsTouchscreen(device)
-                    ? match is null
-                        ? "Совместимого пакета нет; текущий драйвер не изменён"
-                        : "Найден пакет: " + match.Package.Name
-                    : "Только инвентаризация";
+                var recommendation = match is not null
+                    ? "Найден пакет: " + match.Package.Name
+                    : assessment.Recommendation;
 
-                var entry = new DeviceEntry(device, match);
+                var entry = new DeviceEntry(device, match, assessment);
                 _entries.Add(entry);
                 var index = _grid.Rows.Add(
-                    device.Name,
+                    assessment.DisplayName,
                     device.PnpClass,
                     device.InstanceId,
                     FormatDeviceStatus(device),
@@ -171,17 +170,46 @@ internal sealed class MainForm : Form
 
         if (!DeviceClassifier.IsTouchscreen(entry.Device))
         {
-            MessageBox.Show(this, "Установка разрешена только для распознанного сенсорного экрана.",
-                "Senser", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!string.IsNullOrWhiteSpace(entry.Assessment.CatalogUrl))
+            {
+                var openCatalog = MessageBox.Show(this,
+                    entry.Assessment.Recommendation + Environment.NewLine + Environment.NewLine +
+                    "Открыть официальный каталог Microsoft? Senser пока не устанавливал этот пакет.",
+                    "Найдено описание подходящего пакета", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                if (openCatalog == DialogResult.Yes)
+                {
+                    Process.Start(new ProcessStartInfo(entry.Assessment.CatalogUrl)
+                    {
+                        UseShellExecute = true
+                    });
+                }
+                return;
+            }
+
+            MessageBox.Show(this,
+                entry.Assessment.Recommendation,
+                "Диагностика устройства", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
         var driverMatch = entry.Match;
         if (driverMatch is null)
         {
-            MessageBox.Show(this,
-                "Для этого Hardware ID нет проверенного пакета в каталоге. Установленный драйвер оставлен без изменений.",
-                "Подходящий драйвер не найден", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (entry.Assessment.IsWorking)
+            {
+                MessageBox.Show(this,
+                    entry.Assessment.Recommendation + Environment.NewLine + Environment.NewLine +
+                    "Текущий драйвер: " + (entry.Assessment.CurrentDriverSummary ?? "установлен") +
+                    Environment.NewLine + "Ничего менять не нужно.",
+                    "Сенсорный экран уже работает", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else
+            {
+                MessageBox.Show(this,
+                    entry.Assessment.Recommendation + Environment.NewLine +
+                    "Установленный драйвер оставлен без изменений.",
+                    "Пакет для замены не найден", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
             return;
         }
 
@@ -328,6 +356,9 @@ internal sealed class MainForm : Form
         _log.AppendText("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + message + Environment.NewLine);
     }
 
-    private sealed record DeviceEntry(HardwareDevice Device, DriverMatch? Match);
+    private sealed record DeviceEntry(
+        HardwareDevice Device,
+        DriverMatch? Match,
+        DeviceAssessment Assessment);
     private sealed record ProcessResult(int ExitCode, string StandardOutput, string StandardError);
 }

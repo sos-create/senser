@@ -6,7 +6,9 @@ Senser is a Windows 10 x64 project for detecting touchscreen hardware and safely
 
 - Windows desktop setup application (WinForms, .NET 8).
 - PnP inventory using Windows WMI: device names, classes, instance IDs, Hardware IDs, Compatible IDs, status, service and installed driver details.
-- Touchscreen classification using device naming and the standard HID Digitizers touch-screen usage identifier.
+- Touchscreen classification using device naming and standard HID Digitizers usage identifiers.
+- Silead MSSL1680 child-to-parent association, so a working ACPI controller is not incorrectly reported as a missing touchscreen driver.
+- Device advice for Kionix KIOX010A/KIOX020A sensors and Intel INT3400 DPTF, with Microsoft Update Catalog references and cautious handling of platform dependencies.
 - Driver catalog matcher with Hardware ID / Compatible ID matching, Windows build and architecture checks, INF/CAT existence and INF ID checks.
 - Install eligibility policy that blocks non-touch devices and mismatched IDs.
 - Package installation via Windows pnputil after explicit user confirmation.
@@ -41,4 +43,4 @@ Run Senser-Setup.exe normally to review hardware and save the JSON report. Start
 - Keep the original OEM driver available for recovery.
 - Touch input, multitouch, rotation, hinge posture, keyboard suppression, sleep/resume and real hardware operation still require validation on the target laptop.
 
-See docs/CONVERTIBLE_SUPPORT.md and docs/DRIVER_CATALOG.md for hardware architecture and package format.
+See docs/CONVERTIBLE_SUPPORT.md, docs/DRIVER_CATALOG.md and docs/DEVICE_ADVISOR.md for hardware architecture, package format and device-specific recommendations.

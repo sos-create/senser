@@ -31,7 +31,7 @@ jobs:
       - name: Run core self-tests
         run: dotnet run --project tests/Senser.Core.SelfTests.csproj --configuration Release --no-build
 
-      - name: Publish single-file Windows installer application
+      - name: Publish single-file Windows application
         run: dotnet publish src/Senser.Setup/Senser.Setup.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/Senser-Setup-win-x64
 
       - name: Include driver catalog
@@ -39,6 +39,19 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force artifacts/Senser-Setup-win-x64/drivers | Out-Null
           Copy-Item drivers/catalog.json artifacts/Senser-Setup-win-x64/drivers/catalog.json -Force
+
+      - name: Smoke-test the published EXE on Windows
+        shell: pwsh
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP "senser-self-check.json"
+          & "artifacts/Senser-Setup-win-x64/Senser-Setup.exe" --self-check $report
+          if ($LASTEXITCODE -ne 0) {
+            if (Test-Path $report) { Get-Content $report }
+            throw "Senser EXE smoke test failed with exit code $LASTEXITCODE"
+          }
+          Get-Content $report
+          $check = Get-Content $report -Raw | ConvertFrom-Json
+          if ($check.Result -ne "PASS") { throw "Senser self-check report did not pass." }
 
       - name: Upload build
         uses: actions/upload-artifact@v4

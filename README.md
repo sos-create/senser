@@ -1,43 +1,44 @@
 # Senser — Windows touchscreen and convertible support
 
-Senser is a Windows 10 x64 project for detecting touchscreen hardware and safely selecting a matching driver package. The goal is a single setup application backed by a catalog of vendor-specific, signed driver packages.
+Senser is a Windows 10 x64 project for detecting touchscreen hardware and safely selecting a matching driver package.
 
-## Implemented in the repository
+## Implemented
 
 - Windows desktop setup application (WinForms, .NET 8).
 - PnP inventory using Windows WMI: device names, classes, instance IDs, Hardware IDs, Compatible IDs, status, service and installed driver details.
 - Touchscreen classification using device naming and the standard HID Digitizers touch-screen usage identifier.
 - Driver catalog matcher with Hardware ID / Compatible ID matching, Windows build and architecture checks, INF/CAT existence and INF ID checks.
-- Installation through Windows pnputil. Windows validates the package signature and driver ranking; Senser does not force a lower-ranked driver.
+- Install eligibility policy that blocks non-touch devices and mismatched IDs.
+- Package installation via Windows pnputil after explicit user confirmation.
 - JSON diagnostics export.
-- Self-tests for ID matching, unknown-device rejection, architecture/build mismatch and path traversal.
-- GitHub Actions workflow to build a single-file Windows x64 setup application and publish it as an artifact.
+- Automated core self-tests and a Windows EXE smoke test for WMI enumeration, catalog deployment and pnputil availability.
 
-## Important current limitation
+## Important limitation
 
-The catalog at drivers/catalog.json is intentionally empty. No genuine OEM touchscreen driver package has been added because the target controller and its redistribution/signing conditions have not yet been verified. Therefore the current application can scan and identify equipment, but it will not install a new touchscreen driver until an exact, legitimate package is added to the catalog.
+The catalog at drivers/catalog.json is intentionally empty. No genuine OEM touchscreen driver package has been added because the target controller and its redistribution/signing conditions have not yet been verified. Therefore Senser can scan and identify equipment, but it will not install a new touchscreen driver until an exact, legitimate package is added to the catalog.
 
-This is deliberate: a single generic kernel driver cannot safely support every USB HID, I²C HID and vendor-specific controller. Standard HID devices should continue to use the Windows inbox driver stack where that is already correct.
+The tests use placeholder INF/CAT files only to validate matching logic. They do not prove that a real driver is signed or functional. Windows validates the actual package during installation.
 
-## Build
+## Build and tests
 
-Open the solution on Windows with .NET 8 SDK, or run the repository GitHub Actions workflow. It runs the core self-tests and publishes Senser-Setup-win-x64.exe as a workflow artifact.
+The GitHub Actions workflow:
+1. Builds the core self-tests.
+2. Runs the matching and safety tests.
+3. Publishes the self-contained Windows x64 EXE.
+4. Runs the published EXE with --self-check on a Windows runner, testing WMI PnP enumeration, catalog loading and pnputil availability.
+5. Uploads the EXE and driver catalog as an artifact.
 
 ## Use
 
-1. Download and extract the Senser-Setup-win-x64 workflow artifact.
-2. Run Senser-Setup-win-x64.exe as administrator.
-3. Review the detected touchscreen and related PnP devices.
-4. Save the JSON report and provide it when the catalog has no matching driver.
-5. The install button only proceeds when a catalog package matches the selected touchscreen. Windows still decides whether the signed driver package is acceptable.
+Run Senser-Setup.exe as administrator, review detected hardware and save the JSON report. The installation button is enabled only for devices with a verified catalog match. Windows still decides whether the signed driver package is acceptable.
 
 ## Scope and safety
 
-- Do not change battery or graphics drivers; they are outside this project's scope.
+- Battery and graphics drivers are outside this project's scope and are not targeted.
 - Do not disable Secure Boot or driver-signature enforcement.
 - Do not install a package for an unknown Hardware ID.
 - Do not disable all HID devices, keyboards, mice or touchpads.
 - Keep the original OEM driver available for recovery.
 - Touch input, multitouch, rotation, hinge posture, keyboard suppression, sleep/resume and real hardware operation still require validation on the target laptop.
 
-See docs/CONVERTIBLE_SUPPORT.md and docs/DRIVER_CATALOG.md for the hardware architecture and package format.
+See docs/CONVERTIBLE_SUPPORT.md and docs/DRIVER_CATALOG.md for hardware architecture and package format.

@@ -175,11 +175,11 @@ internal sealed class MainForm : Form
             return;
         }
 
-        if (entry.Match is null)
+        if (!DriverInstallPolicy.IsAllowed(entry.Device, entry.Match))
         {
             MessageBox.Show(this,
-                "Для этого Hardware ID нет проверенного пакета в каталоге. Установленный драйвер оставлен без изменений.",
-                "Подходящий драйвер не найден", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                "Установка запрещена: нет точного разрешённого совпадения сенсорного устройства и пакета. Текущий драйвер не изменён.",
+                "Пакет не прошёл проверку безопасности", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 

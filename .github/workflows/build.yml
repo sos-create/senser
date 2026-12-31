@@ -1,0 +1,48 @@
+name: Build Senser
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore src/Senser.Setup/Senser.Setup.csproj
+
+      - name: Build core self-tests
+        run: dotnet build tests/Senser.Core.SelfTests.csproj --configuration Release
+
+      - name: Run core self-tests
+        run: dotnet run --project tests/Senser.Core.SelfTests.csproj --configuration Release --no-build
+
+      - name: Publish single-file Windows installer application
+        run: dotnet publish src/Senser.Setup/Senser.Setup.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/Senser-Setup-win-x64
+
+      - name: Include driver catalog
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/Senser-Setup-win-x64/drivers | Out-Null
+          Copy-Item drivers/catalog.json artifacts/Senser-Setup-win-x64/drivers/catalog.json -Force
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Senser-Setup-win-x64
+          path: artifacts/Senser-Setup-win-x64/
+          if-no-files-found: error

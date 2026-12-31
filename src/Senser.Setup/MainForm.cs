@@ -176,6 +176,15 @@ internal sealed class MainForm : Form
             return;
         }
 
+        var driverMatch = entry.Match;
+        if (driverMatch is null)
+        {
+            MessageBox.Show(this,
+                "Для этого Hardware ID нет проверенного пакета в каталоге. Установленный драйвер оставлен без изменений.",
+                "Подходящий драйвер не найден", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
         if (!IsAdministrator())
         {
             MessageBox.Show(this,
@@ -184,8 +193,7 @@ internal sealed class MainForm : Form
             return;
         }
 
-        var driverMatch = entry.Match;
-        if (driverMatch is null || !DriverInstallPolicy.IsAllowed(entry.Device, driverMatch))
+        if (!DriverInstallPolicy.IsAllowed(entry.Device, driverMatch))
         {
             MessageBox.Show(this,
                 "Установка запрещена: нет точного разрешённого совпадения сенсорного устройства и пакета. Текущий драйвер не изменён.",
@@ -300,6 +308,12 @@ internal sealed class MainForm : Form
         device.ConfigManagerErrorCode == 0 && device.Status.Equals("OK", StringComparison.OrdinalIgnoreCase)
             ? "Работает"
             : device.Status + " (код " + device.ConfigManagerErrorCode + ")";
+
+    private static bool IsAdministrator()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+    }
 
     private void SetBusy(bool busy)
     {

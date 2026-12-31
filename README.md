@@ -30,7 +30,7 @@ The GitHub Actions workflow:
 
 ## Use
 
-Run Senser-Setup.exe as administrator, review detected hardware and save the JSON report. The installation button is enabled only for devices with a verified catalog match. Windows still decides whether the signed driver package is acceptable.
+Run Senser-Setup.exe normally to review hardware and save the JSON report. Start it as administrator only when you intend to install a driver package. The installation button proceeds only for devices with a verified catalog match. Windows still decides whether the signed driver package is acceptable.
 
 ## Scope and safety
 

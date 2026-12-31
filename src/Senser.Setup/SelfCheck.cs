@@ -54,11 +54,12 @@ internal static class SelfCheck
                 var catalog = JsonSerializer.Deserialize<DriverCatalog>(
                     File.ReadAllText(catalogPath),
                     new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                var packageCount = catalog?.Packages?.Count ?? 0;
                 var valid = catalog is not null &&
                             catalog.SchemaVersion == 1 &&
                             catalog.Packages is not null;
                 Add("Driver catalog deployment and JSON parsing", valid,
-                    valid ? "Schema 1; packages: " + catalog!.Packages.Count : "Invalid catalog schema");
+                    valid ? "Schema 1; packages: " + packageCount : "Invalid catalog schema");
             }
         }
         catch (Exception ex)

@@ -44,10 +44,10 @@ jobs:
         shell: pwsh
         run: |
           $report = Join-Path $env:RUNNER_TEMP "senser-self-check.json"
-          & "artifacts/Senser-Setup-win-x64/Senser-Setup.exe" --self-check $report
-          if ($LASTEXITCODE -ne 0) {
+          $process = Start-Process -FilePath "artifacts/Senser-Setup-win-x64/Senser-Setup.exe" -ArgumentList @("--self-check", $report) -PassThru -Wait -NoNewWindow
+          if ($process.ExitCode -ne 0) {
             if (Test-Path $report) { Get-Content $report }
-            throw "Senser EXE smoke test failed with exit code $LASTEXITCODE"
+            throw "Senser EXE smoke test failed with exit code $($process.ExitCode)"
           }
           Get-Content $report
           $check = Get-Content $report -Raw | ConvertFrom-Json

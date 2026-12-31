@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Principal;
 using System.Text.Json;
 using Senser.Core;
 
@@ -175,7 +176,16 @@ internal sealed class MainForm : Form
             return;
         }
 
-        if (!DriverInstallPolicy.IsAllowed(entry.Device, entry.Match))
+        if (!IsAdministrator())
+        {
+            MessageBox.Show(this,
+                "Для установки драйвера нужны права администратора. Закрой Senser и запусти его через «Запуск от имени администратора». Диагностика и сохранение отчёта доступны без повышения прав.",
+                "Требуются права администратора", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var driverMatch = entry.Match;
+        if (driverMatch is null || !DriverInstallPolicy.IsAllowed(entry.Device, driverMatch))
         {
             MessageBox.Show(this,
                 "Установка запрещена: нет точного разрешённого совпадения сенсорного устройства и пакета. Текущий драйвер не изменён.",
@@ -185,9 +195,9 @@ internal sealed class MainForm : Form
 
         var confirmation = MessageBox.Show(this,
             "Устройство: " + entry.Device.Name + Environment.NewLine +
-            "Совпавший ID: " + entry.Match.MatchedId + Environment.NewLine +
-            "Пакет: " + entry.Match.Package.Name + " " + entry.Match.Package.Version + Environment.NewLine +
-            "INF: " + entry.Match.Package.InfPath + Environment.NewLine + Environment.NewLine +
+            "Совпавший ID: " + driverMatch.MatchedId + Environment.NewLine +
+            "Пакет: " + driverMatch.Package.Name + " " + driverMatch.Package.Version + Environment.NewLine +
+            "INF: " + driverMatch.InfPath + Environment.NewLine + Environment.NewLine +
             "Windows проверит подпись пакета и рейтинг драйвера. Продолжить?",
             "Подтверждение установки", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
 
@@ -198,7 +208,7 @@ internal sealed class MainForm : Form
         _status.Text = "Windows устанавливает пакет драйвера...";
         try
         {
-            var result = await RunPnPUtilAsync(entry.Match.InfPath);
+            var result = await RunPnPUtilAsync(driverMatch.InfPath);
             AppendLog("pnputil завершился с кодом " + result.ExitCode + ".");
             if (!string.IsNullOrWhiteSpace(result.StandardOutput))
                 AppendLog(result.StandardOutput.Trim());

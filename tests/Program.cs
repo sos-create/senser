@@ -60,9 +60,39 @@ try
         HardwareIds = [@"HID\MSSL1680&COL01", "HID_DEVICE_UP:000D_U:0004"]
     };
     var sileadAssessment = DeviceAdvisor.Assess(sileadChild, [sileadChild, sileadController]);
-    Check(sileadAssessment.IsWorking &&
+    Check(sileadAssessment.PnpStatusOk &&
           sileadAssessment.CurrentDriverSummary?.Contains("18.48.49.969", StringComparison.Ordinal) == true,
         "Associates a HID touchscreen collection with its installed Silead ACPI controller", failures);
+    Check(sileadAssessment.Recommendation.Contains("не доказывает", StringComparison.OrdinalIgnoreCase),
+        "Does not mistake PnP OK for verified physical touch input", failures);
+
+    var touchPlan = TouchscreenRecoveryPlanner.CreatePlan([sileadChild, sileadController]);
+    Check(touchPlan.Count == 1 &&
+          touchPlan[0].Command == "restart-device" &&
+          touchPlan[0].InstanceId == sileadController.InstanceId,
+        "Restarts the Silead I2C controller when its PnP node is enabled", failures);
+
+    var disabledController = sileadController with { ConfigManagerErrorCode = 22, Status = "Error" };
+    var disabledPlan = TouchscreenRecoveryPlanner.CreatePlan([sileadChild, disabledController]);
+    Check(disabledPlan.Count == 1 &&
+          disabledPlan[0].Command == "enable-device" &&
+          disabledPlan[0].InstanceId == disabledController.InstanceId,
+        "Enables only a touchscreen controller explicitly disabled with PnP Code 22", failures);
+
+    var failedController = sileadController with { ConfigManagerErrorCode = 28, Status = "Error" };
+    Check(TouchscreenRecoveryPlanner.CreatePlan([sileadChild, failedController]).Count == 0,
+        "Does not force-enable a controller with a missing-driver Code 28", failures);
+
+    var battery = new HardwareDevice
+    {
+        InstanceId = @"ACPI\INT33FE\4",
+        PnpClass = "Battery",
+        Status = "OK",
+        ConfigManagerErrorCode = 0
+    };
+    Check(TouchscreenRecoveryPlanner.CreatePlan([sileadChild, sileadController, battery])
+            .All(action => !action.InstanceId.Equals(battery.InstanceId, StringComparison.OrdinalIgnoreCase)),
+        "Never selects battery devices for touchscreen recovery", failures);
 
     var kioxDisplay = new HardwareDevice
     {

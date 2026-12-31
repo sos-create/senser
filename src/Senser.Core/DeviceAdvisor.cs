@@ -3,7 +3,7 @@ namespace Senser.Core;
 public sealed record DeviceAssessment(
     string DisplayName,
     string Recommendation,
-    bool IsWorking,
+    bool PnpStatusOk,
     string? CurrentDriverSummary = null,
     string? CatalogUrl = null);
 
@@ -26,7 +26,7 @@ public static class DeviceAdvisor
             {
                 return new DeviceAssessment(
                     string.IsNullOrWhiteSpace(device.Name) ? "Silead HID touchscreen" : device.Name,
-                    "Сенсорный экран уже обслуживается установленным драйвером. Замена не требуется.",
+                    "Windows видит сенсорный экран и установленный драйвер, но это не доказывает, что контроллер передаёт касания. Нужна проверка ввода.",
                     true,
                     FormatDriver(controller));
             }
@@ -35,7 +35,7 @@ public static class DeviceAdvisor
             {
                 return new DeviceAssessment(
                     device.Name,
-                    "Устройство уже работает с установленным драйвером. Каталог не содержит более подходящего пакета.",
+                    "Windows сообщает статус PnP OK и установленный драйвер. Физическое получение касаний ещё не проверено.",
                     true,
                     FormatDriver(device));
             }
@@ -60,7 +60,7 @@ public static class DeviceAdvisor
             {
                 return new DeviceAssessment(
                     "Intel Dynamic Platform and Thermal Framework (DPTF)",
-                    "Устройство DPTF установлено и работает.",
+                    "Устройство DPTF установлено; Windows сообщает статус PnP OK.",
                     true,
                     FormatDriver(device));
             }
@@ -94,7 +94,7 @@ public static class DeviceAdvisor
         {
             return new DeviceAssessment(
                 displayName,
-                "Драйвер датчика установлен и устройство работает.",
+                "Windows сообщает статус PnP OK и установленный драйвер датчика.",
                 true,
                 FormatDriver(device));
         }

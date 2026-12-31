@@ -1,46 +1,33 @@
 # Senser — Windows touchscreen and convertible support
 
-Senser is a Windows 10 x64 project for detecting touchscreen hardware and safely selecting a matching driver package.
+Senser detects touchscreen hardware, presents device-specific diagnostics, and safely selects exact matching driver packages.
 
-## Implemented
+## User-facing controls
 
-- Windows desktop setup application (WinForms, .NET 8).
-- PnP inventory using Windows WMI: device names, classes, instance IDs, Hardware IDs, Compatible IDs, status, service and installed driver details.
-- Touchscreen classification using device naming and standard HID Digitizers usage identifiers.
-- Silead MSSL1680 child-to-parent association, so a working ACPI controller is not incorrectly reported as a missing touchscreen driver.
-- Device advice for Kionix KIOX010A/KIOX020A sensors and Intel INT3400 DPTF, with Microsoft Update Catalog references and cautious handling of platform dependencies.
-- Driver catalog matcher with Hardware ID / Compatible ID matching, Windows build and architecture checks, INF/CAT existence and INF ID checks.
-- Install eligibility policy that blocks non-touch devices and mismatched IDs.
-- Package installation via Windows pnputil after explicit user confirmation.
-- JSON diagnostics export.
-- Automated core self-tests and a Windows EXE smoke test for WMI enumeration, catalog deployment and pnputil availability.
+- **Включить сенсор**: requests elevation via UAC, enables touchscreen PnP nodes that are explicitly disabled (Code 22), or restarts the Silead MSSL1680 I2C controller if it is already enabled.
+- **Тест касания**: opens a dedicated window registered for Windows WM_TOUCH events. It reports actual touch packets and coordinates; a PnP "OK" status alone is not treated as proof of working touch input.
+- **Сканировать** refreshes PnP state; **Сохранить отчёт** exports the diagnostic snapshot.
 
-## Important limitation
+The recovery operation uses only the detected touchscreen's exact PnP instance IDs. It does not target battery, graphics, keyboard or unrelated HID devices.
 
-The catalog at drivers/catalog.json is intentionally empty. No genuine OEM touchscreen driver package has been added because the target controller and its redistribution/signing conditions have not yet been verified. Therefore Senser can scan and identify equipment, but it will not install a new touchscreen driver until an exact, legitimate package is added to the catalog.
+## Hardware identified on Ematic EWT117
 
-The tests use placeholder INF/CAT files only to validate matching logic. They do not prove that a real driver is signed or functional. Windows validates the actual package during installation.
+- Silead I2C touchscreen controller: ACPI\MSSL1680, service SileadTouch.
+- HID Digitizer child collection: HID\MSSL1680&COL01.
+- Kionix devices: ACPI\KIOX010A and ACPI\KIOX020A.
+- Intel DPTF manager: ACPI\INT3400.
 
-## Build and tests
+The presence of the Silead driver and a PnP "OK" status does not establish that physical touch events are arriving. Use the touch test window after recovery. If no WM_TOUCH events arrive, further work must inspect the Silead firmware/configuration, I2C transport, device logs and possible hardware failure. Do not copy random firmware files or replace the current Silead driver without a verified matching package.
 
-The GitHub Actions workflow:
-1. Builds the core self-tests.
-2. Runs the matching and safety tests.
-3. Publishes the self-contained Windows x64 EXE.
-4. Runs the published EXE with --self-check on a Windows runner, testing WMI PnP enumeration, catalog loading and pnputil availability.
-5. Uploads the EXE and driver catalog as an artifact.
+## Driver package policy
 
-## Use
+- Driver catalog matches exact Hardware IDs / Compatible IDs, Windows version and architecture.
+- Windows validates signatures and driver ranking during PnPUtil installation.
+- No unsigned or guessed SYS/INF package is installed.
+- The driver catalog remains empty until a genuine package is verified for the actual device.
 
-Run Senser-Setup.exe normally to review hardware and save the JSON report. Start it as administrator only when you intend to install a driver package. The installation button proceeds only for devices with a verified catalog match. Windows still decides whether the signed driver package is acceptable.
+## Tests
 
-## Scope and safety
+GitHub Actions runs core unit tests, publishes a single-file x64 Windows EXE, and launches the EXE self-check to validate WMI, PnP enumeration, catalog parsing and PnPUtil availability.
 
-- Battery and graphics drivers are outside this project's scope and are not targeted.
-- Do not disable Secure Boot or driver-signature enforcement.
-- Do not install a package for an unknown Hardware ID.
-- Do not disable all HID devices, keyboards, mice or touchpads.
-- Keep the original OEM driver available for recovery.
-- Touch input, multitouch, rotation, hinge posture, keyboard suppression, sleep/resume and real hardware operation still require validation on the target laptop.
-
-See docs/CONVERTIBLE_SUPPORT.md, docs/DRIVER_CATALOG.md and docs/DEVICE_ADVISOR.md for hardware architecture, package format and device-specific recommendations.
+Real touch events, multitouch accuracy, 360-degree posture switching and sleep/resume still require physical testing on the target Ematic EWT117.

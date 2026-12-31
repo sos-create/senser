@@ -10,8 +10,10 @@ internal sealed class MainForm : Form
     private readonly DataGridView _grid = new();
     private readonly TextBox _log = new();
     private readonly Label _status = new();
-    private readonly Button _scanButton = new() { Text = "Сканировать оборудование", AutoSize = true };
-    private readonly Button _installButton = new() { Text = "Установить подходящий драйвер", AutoSize = true };
+    private readonly Button _scanButton = new() { Text = "Сканировать", AutoSize = true };
+    private readonly Button _enableTouchButton = new() { Text = "Включить сенсор", AutoSize = true };
+    private readonly Button _touchTestButton = new() { Text = "Тест касания", AutoSize = true };
+    private readonly Button _installButton = new() { Text = "Установить драйвер", AutoSize = true };
     private readonly Button _exportButton = new() { Text = "Сохранить отчёт", AutoSize = true };
     private readonly string _driversRoot = Path.Combine(AppContext.BaseDirectory, "drivers");
     private HardwareSnapshot? _snapshot;
@@ -33,7 +35,9 @@ internal sealed class MainForm : Form
             Padding = new Padding(8, 7, 8, 4),
             WrapContents = false
         };
-        toolbar.Controls.AddRange([_scanButton, _installButton, _exportButton]);
+        toolbar.Controls.AddRange([
+            _scanButton, _enableTouchButton, _touchTestButton, _installButton, _exportButton
+        ]);
 
         _status.Dock = DockStyle.Top;
         _status.Height = 36;
@@ -68,6 +72,8 @@ internal sealed class MainForm : Form
         Controls.Add(toolbar);
 
         _scanButton.Click += async (_, _) => await ScanAsync();
+        _enableTouchButton.Click += async (_, _) => await RestoreTouchscreenAsync();
+        _touchTestButton.Click += (_, _) => new TouchInputTestForm().ShowDialog(this);
         _installButton.Click += async (_, _) => await InstallSelectedAsync();
         _exportButton.Click += (_, _) => ExportReport();
         Shown += async (_, _) => await ScanAsync();
@@ -278,6 +284,56 @@ internal sealed class MainForm : Form
         await ScanAsync();
     }
 
+    private async Task RestoreTouchscreenAsync()
+    {
+        SetBusy(true);
+        try
+        {
+            if (!IsAdministrator())
+            {
+                var startInfo = new ProcessStartInfo(Application.ExecutablePath)
+                {
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    Arguments = "--restore-touch"
+                };
+
+                using var elevated = Process.Start(startInfo);
+                if (elevated is null)
+                    throw new InvalidOperationException("Не удалось запустить повышенный процесс Senser.");
+
+                await elevated.WaitForExitAsync();
+                AppendLog("Команда восстановления сенсора завершилась с кодом " + elevated.ExitCode + ".");
+            }
+            else
+            {
+                var result = await Task.Run(TouchscreenRecovery.Execute);
+                foreach (var line in result.Log)
+                    AppendLog(line);
+                MessageBox.Show(this, result.Message,
+                    result.Success ? "Senser — сенсор" : "Senser — ошибка восстановления",
+                    MessageBoxButtons.OK,
+                    result.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            }
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            AppendLog("Пользователь отменил запрос UAC. Устройства не изменены.");
+        }
+        catch (Exception ex)
+        {
+            AppendLog("Ошибка восстановления сенсора: " + ex);
+            MessageBox.Show(this, ex.Message, "Ошибка восстановления сенсора",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+
+        await ScanAsync();
+    }
+
     private static async Task<ProcessResult> RunPnPUtilAsync(string infPath)
     {
         var startInfo = new ProcessStartInfo("pnputil.exe")
@@ -346,6 +402,8 @@ internal sealed class MainForm : Form
     private void SetBusy(bool busy)
     {
         _scanButton.Enabled = !busy;
+        _enableTouchButton.Enabled = !busy;
+        _touchTestButton.Enabled = !busy;
         _installButton.Enabled = !busy;
         _exportButton.Enabled = !busy;
         UseWaitCursor = busy;

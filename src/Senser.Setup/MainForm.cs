@@ -201,21 +201,17 @@ internal sealed class MainForm : Form
         var driverMatch = entry.Match;
         if (driverMatch is null)
         {
-            if (entry.Assessment.IsWorking)
-            {
-                MessageBox.Show(this,
-                    entry.Assessment.Recommendation + Environment.NewLine + Environment.NewLine +
-                    "Текущий драйвер: " + (entry.Assessment.CurrentDriverSummary ?? "установлен") +
-                    Environment.NewLine + "Ничего менять не нужно.",
-                    "Сенсорный экран уже работает", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-            else
-            {
-                MessageBox.Show(this,
-                    entry.Assessment.Recommendation + Environment.NewLine +
-                    "Установленный драйвер оставлен без изменений.",
-                    "Пакет для замены не найден", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
+            var currentDriver = string.IsNullOrWhiteSpace(entry.Assessment.CurrentDriverSummary)
+                ? ""
+                : Environment.NewLine + "Обнаруженный драйвер: " + entry.Assessment.CurrentDriverSummary;
+
+            MessageBox.Show(this,
+                entry.Assessment.Recommendation + currentDriver + Environment.NewLine + Environment.NewLine +
+                (entry.Assessment.PnpStatusOk
+                    ? "Windows сообщает PnP OK, но это не доказывает, что контроллер передаёт касания."
+                    : "Состояние PnP указывает на проблему устройства.") +
+                Environment.NewLine + "Используй кнопки «Включить сенсор» и «Тест касания».",
+                "Проверка сенсорного экрана", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 

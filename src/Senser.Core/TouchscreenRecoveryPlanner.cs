@@ -16,11 +16,19 @@ public static class TouchscreenRecoveryPlanner
         if (sileadController is not null)
         {
             candidates.Add(sileadController);
-            candidates.AddRange(devices.Where(device =>
-                !ReferenceEquals(device, sileadController) &&
-                DeviceClassifier.IsTouchscreen(device) &&
-                (device.InstanceId.Contains("MSSL1680", StringComparison.OrdinalIgnoreCase) ||
-                 device.HardwareIds.Any(id => id.Contains("MSSL1680", StringComparison.OrdinalIgnoreCase))));
+
+            var childCollections = devices.Where(device =>
+            {
+                if (ReferenceEquals(device, sileadController) ||
+                    !DeviceClassifier.IsTouchscreen(device))
+                    return false;
+
+                return device.InstanceId.Contains("MSSL1680", StringComparison.OrdinalIgnoreCase) ||
+                       device.HardwareIds.Any(id =>
+                           id.Contains("MSSL1680", StringComparison.OrdinalIgnoreCase));
+            });
+
+            candidates.AddRange(childCollections);
         }
         else
         {

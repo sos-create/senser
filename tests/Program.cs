@@ -92,8 +92,11 @@ try
     Check(DriverCatalogMatcher.FindMatches(catalog, touchscreen, 19046, "x64", root).Count == 0,
         "Rejects Windows builds outside the declared range", failures);
 
+    File.WriteAllText(Path.Combine(root, "demo", "touch-compatible.inf"),
+        "[Version]\r\nCatalogFile=touch.cat\r\n[Models]\r\n%Device%=Install,HID_DEVICE_UP:000D_U:0004\r\n");
     var compatibleOnlyPackage = package with
     {
+        InfPath = "demo/touch-compatible.inf",
         SupportedHardwareIds = [],
         SupportedCompatibleIds = ["HID_DEVICE_UP:000D_U:0004"]
     };
